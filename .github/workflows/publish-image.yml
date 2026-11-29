@@ -85,15 +85,37 @@ jobs:
             org.opencontainers.image.description=RitaCart local-first grocery receipt analytics
 
       - name: Build and publish
+        id: image
         uses: docker/build-push-action@v7
         with:
           context: .
           push: ${{ github.event_name != 'pull_request' }}
+          load: ${{ github.event_name == 'pull_request' }}
           # Unraid deployments for this project target standard Intel/AMD hosts.
           # Building ARM under QEMU on hosted runners is disproportionately slow.
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Smoke test container
+        if: github.event_name == 'pull_request'
+        env:
+          IMAGE_ID: ${{ steps.image.outputs.imageid }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/ritacart-data"
+          trap 'docker logs ritacart-smoke; docker rm -f ritacart-smoke' EXIT
+          docker run -d --name ritacart-smoke -p 8000:8000 \
+            -v "$RUNNER_TEMP/ritacart-data:/data" "$IMAGE_ID"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8000/api/health | grep -q '"status":"ok"'; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://localhost:8000/api/health | grep -q '"status":"ok"'
+          curl --fail --silent http://localhost:8000/ | grep -q '<div id="root">'
+          test -f "$RUNNER_TEMP/ritacart-data/ritacart.db"
 
   release:
     name: GitHub release
