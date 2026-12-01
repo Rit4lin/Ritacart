@@ -128,7 +128,7 @@ jobs:
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Create a versioned GitHub release if missing
         env:
