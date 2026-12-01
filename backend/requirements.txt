@@ -1,5 +1,5 @@
 fastapi==0.115.12
 sqlalchemy==2.0.52
-uvicorn[standard]==0.52.4
+uvicorn[standard]==0.55.0
 PyMuPDF==1.26.7
 python-multipart==0.0.32
